@@ -1,0 +1,65 @@
+[project]
+name = "pdf-sword"
+version = "0.1.0"
+description = "智能 PDF 章节分解工具 - 将 PDF 按章节拆分为结构化数据"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [
+    {name = "Your Name", email = "your.email@example.com"}
+]
+keywords = ["pdf", "parser", "llm", "document-analysis", "chapter-extraction"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "pdfplumber>=0.10.0",
+    "pydantic>=2.0.0",
+    "openai>=1.0.0",
+    "tiktoken>=0.6.0",
+    "pydantic-settings>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+    "mypy>=1.0.0",
+]
+
+[project.scripts]
+pdf-sword = "pdf_sword.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/yourusername/pdf-sword"
+Repository = "https://github.com/yourusername/pdf-sword"
+Issues = "https://github.com/yourusername/pdf-sword/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pdf_sword"]
+
+[tool.black]
+line-length = 100
+target-version = ['py39']
+
+[tool.ruff]
+line-length = 100
+select = ["E", "F", "I", "W"]
+
+[tool.mypy]
+python_version = "3.9"
+strict = true
