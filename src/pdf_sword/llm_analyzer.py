@@ -83,15 +83,27 @@ class LLMAnalyzer:
 
     def __init__(self, config: Optional[LLMConfig] = None):
         self.config = config or LLMConfig()
-        self.client = OpenAI(
-            api_key=self.config.api_key,
-            base_url=self.config.base_url,
-        )
-        self.async_client = AsyncOpenAI(
-            api_key=self.config.api_key,
-            base_url=self.config.base_url,
-        )
+        self._client: Optional[OpenAI] = None
+        self._async_client: Optional[AsyncOpenAI] = None
         self._tokenizer = tiktoken.encoding_for_model("gpt-4")
+
+    @property
+    def client(self) -> OpenAI:
+        if self._client is None:
+            self._client = OpenAI(
+                api_key=self.config.api_key,
+                base_url=self.config.base_url,
+            )
+        return self._client
+
+    @property
+    def async_client(self) -> AsyncOpenAI:
+        if self._async_client is None:
+            self._async_client = AsyncOpenAI(
+                api_key=self.config.api_key,
+                base_url=self.config.base_url,
+            )
+        return self._async_client
 
     def _count_tokens(self, text: str) -> int:
         """计算 token 数量"""

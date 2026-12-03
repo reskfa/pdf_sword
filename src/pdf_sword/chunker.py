@@ -60,6 +60,18 @@ class PDFChunker:
         self.parser.load(file_path)
         text = self.parser.text
 
+        # 优先尝试 PDF 内置书签（outline）分割
+        chapters = self._split_by_outline(text)
+        if chapters:
+            result = SplitResult(
+                chapters=chapters,
+                strategy_used=SplitStrategy.PATTERN,
+                pattern_used="pdf_outline",
+                total_chars=len(text),
+            )
+            logger.info(f"处理完成: {len(chapters)} 个章节 (via PDF outline), 总计 {len(text)} 字符")
+            return result
+
         # 根据策略执行分割
         if strategy == SplitStrategy.PATTERN:
             chapters = self._split_by_pattern(text)
@@ -85,6 +97,71 @@ class PDFChunker:
 
         logger.info(f"处理完成: {len(chapters)} 个章节, 总计 {len(text)} 字符")
         return result
+
+    def _split_by_outline(self, text: str) -> List[Chapter]:
+        """使用 PDF 内置书签（outline）分割"""
+        outlines = self.parser.outlines
+        if len(outlines) < 2:
+            logger.info("PDF 内置书签不足，跳过 outline 分割")
+            return []
+
+        # 过滤掉 page_index 为 None 的 outline（如封面、目录等无明确页码的）
+        valid_outlines = [o for o in outlines if o["page_index"] is not None]
+        if len(valid_outlines) < 2:
+            logger.info("有效书签不足，跳过 outline 分割")
+            return []
+
+        # 按 page_index 排序
+        valid_outlines.sort(key=lambda x: x["page_index"])
+
+        # 计算每页的起始字符位置
+        page_offsets: list[int] = [0]
+        for page_text in self.parser.pages[:-1]:
+            page_offsets.append(page_offsets[-1] + len(page_text) + 1)  # +1 for \n
+
+        # 去重：同一 page_index 只保留 level 最小的一个
+        seen_pages: set[int] = set()
+        deduped: list[dict[str, Any]] = []
+        for o in valid_outlines:
+            page_idx = o["page_index"]
+            if page_idx in seen_pages:
+                continue
+            seen_pages.add(page_idx)
+            deduped.append(o)
+
+        if len(deduped) < 2:
+            logger.info("去重后书签不足，跳过 outline 分割")
+            return []
+
+        chapters: list[Chapter] = []
+        for i, outline in enumerate(deduped):
+            page_idx = outline["page_index"]
+            start_pos = page_offsets[page_idx] if page_idx < len(page_offsets) else len(text)
+
+            if i + 1 < len(deduped):
+                next_page_idx = deduped[i + 1]["page_index"]
+                end_pos = page_offsets[next_page_idx] if next_page_idx < len(page_offsets) else len(text)
+            else:
+                end_pos = len(text)
+
+            content = text[start_pos:end_pos].strip()
+            if len(content) < self.config.min_chapter_length:
+                logger.debug(f"跳过过短章节: {outline['title']} ({len(content)} 字符)")
+                continue
+
+            chapter = Chapter(
+                index=len(chapters) + 1,
+                title=outline["title"],
+                level=outline["level"],
+                content=content,
+                start_pos=start_pos,
+                end_pos=end_pos,
+                metadata={"method": "pdf_outline"},
+            )
+            chapters.append(chapter)
+
+        logger.info(f"PDF outline 分割完成: {len(chapters)} 个章节")
+        return chapters
 
     def _split_by_pattern(self, text: str) -> List[Chapter]:
         """使用预设模式分层分割"""
@@ -191,7 +268,7 @@ class PDFChunker:
             raise
 
     def _split_auto(self, text: str) -> Tuple[List[Chapter], Optional[str]]:
-        """自动选择策略分割"""
+        """自动选择策略分割（outline 已在 chunk() 中优先尝试）"""
         logger.info("自动选择分割策略...")
 
         # 先尝试模式匹配
